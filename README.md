@@ -9,9 +9,9 @@ through a Cloudflare Tunnel. Classic-Mac style UI built with React + [system.css
 
 | Page | Route | Status |
 |---|---|---|
-| Landing | `/` | ✅ |
-| Curriculum / CV | `/CV` | ✅ |
-| Blog (`Blog.exe`) | `/blog` | 🚧 posts are hard-coded, admin login disabled (see TODO) |
+| Landing | `/` | active |
+| Curriculum / CV | `/CV` | active |
+| Blog (`Blog.exe`) | `/blog` | Posts are hard-coded, admin login disabled (see TODO) |
 
 ## How it fits together
 
