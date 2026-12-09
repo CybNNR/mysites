@@ -1,0 +1,63 @@
+# ─────────────────────────────────────────────
+#  mysites — .gitignore
+#  Rule: if it's a secret, generated, or machine-specific → it goes here.
+# ─────────────────────────────────────────────
+
+# ── Secrets & credentials (NEVER commit) ─────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+id_*
+key
+key.pub
+keys.json
+credentials.json
+*.secret
+
+# ── Nginx Proxy Manager / Let's Encrypt data ─
+# (contains certs, private keys, admin DB, logs)
+data/
+letsencrypt/
+proxy/
+
+# ── Databases ────────────────────────────────
+*.sqlite
+*.sqlite3
+*.db
+pgdata*/
+
+# ── Node / build output ──────────────────────
+node_modules/
+dist/
+dist-ssr/
+build/
+.vite/
+*.tsbuildinfo
+.eslintcache
+
+# ── Logs ─────────────────────────────────────
+logs/
+*.log
+*.log.*
+*.gz
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ── OS junk ──────────────────────────────────
+.DS_Store
+Thumbs.db
+._*
+
+# ── Editors ──────────────────────────────────
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
