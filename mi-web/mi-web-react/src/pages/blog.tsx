@@ -4,7 +4,8 @@ import { useState } from 'react';
 function Blog() {
 
   const [activewindow, setactivewindow]= useState('posts');
-  const [authentication, setauthentication]= useState(false);
+  // Stays false until the server-side login exists (see TODO below).
+  const [authentication] = useState(false);
   const [password, setpassword]= useState('');
 
   const [posts, setposts] = useState([

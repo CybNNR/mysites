@@ -16,55 +16,51 @@ through a Cloudflare Tunnel. Classic-Mac style UI built with React + [system.css
 ## How it fits together
 
 ```
-Internet ──► Cloudflare ──► cloudflared (tunnel) ──► Nginx Proxy Manager ──► mi-web (nginx:alpine, :8080)
-                                                                               └─ serves mi-web-react/dist
-
-Blog backend (WIP):   api-web (Express, :3000) ──► Postgres (db_blog, 127.0.0.1:5432)
+Internet ──► Cloudflare ──► cloudflared (outbound tunnel) ──► web (nginx, serves the built React site)
 ```
+
+Everything runs from the root `docker-compose.yml`. No ports are open to the internet or the LAN:
+the tunnel connects *out* to Cloudflare, and Cloudflare sends `thatdave.net` to `http://web:80`.
+
+Blog backend (WIP, off by default): `api-web` (Express, run on the host, :3000) ──► `db` (Postgres, 127.0.0.1:5432).
 
 ## Repo layout
 
 ```
 .
-├── docker-compose.yml          # Nginx Proxy Manager + cloudflared tunnel
-├── .env.example                # TUNNEL_TOKEN
+├── docker-compose.yml          # web + cloudflared (+ db under the "blog" profile)
+├── .env.example                # TUNNEL_TOKEN + POSTGRES_* → copy to .env
 └── mi-web/
-    ├── docker-compose.yml      # nginx container serving the built site
     ├── mi-web-react/           # the website (React + TypeScript + Vite)
-    ├── api-web/                # Express API for the blog (WIP)
-    │   └── .env.example        # DB connection settings
-    └── backend_blog/           # Postgres for the blog
-        ├── docker-compose.yml
-        └── .env.example        # POSTGRES_USER / PASSWORD / DB
+    │   ├── Dockerfile          # build with Node, serve with nginx
+    │   └── nginx.conf          # React Router fallback to index.html
+    └── api-web/                # Express API for the blog (WIP, not in compose yet)
+        └── .env.example        # DB connection settings
 ```
 
 ## Setup on the server
 
-Requirements: Docker + Docker Compose, Node.js (LTS) + npm.
+Requirements: Docker + Docker Compose. Node is **not** needed on the server (the build happens inside Docker).
 
 ```sh
-# 0. Shared Docker network (once)
-docker network create proxy-network
-
-# 1. Secrets: copy every .env.example to .env and fill it in
-cp .env.example .env
-cp mi-web/backend_blog/.env.example mi-web/backend_blog/.env
-cp mi-web/api-web/.env.example mi-web/api-web/.env
-#    → use a NEW tunnel token and a NEW long random DB password
-
-# 2. Proxy + tunnel
-docker compose up -d
-
-# 3. Build the site and serve it
-cd mi-web/mi-web-react && npm install && npm run build && cd ..
-docker compose up -d
-
-# 4. (Blog backend, optional / WIP)
-cd backend_blog && docker compose up -d && cd ..
-cd api-web && npm install && node index.js
+git clone https://github.com/CybNNR/mysites.git && cd mysites
+cp .env.example .env        # paste the tunnel token (and a long random DB password)
+docker compose up -d --build
 ```
 
-Nginx Proxy Manager admin UI: `http://<server-ip>:81` → proxy host `thatdave.net` → `172.17.0.1:8080`.
+Check it:
+
+```sh
+curl -I http://127.0.0.1:8081          # the site, from the server itself
+docker compose logs cloudflared        # look for "Registered tunnel connection"
+```
+
+**Cloudflare (once):** Zero Trust → Networks → Tunnels → this tunnel → Public hostnames:
+`thatdave.net` → `HTTP` → `web:80` (and the same for `www.thatdave.net`).
+
+**Deploy a change:** `git pull && docker compose up -d --build`
+
+**Blog database (optional):** `docker compose --profile blog up -d`
 
 ## Development (on my Mac)
 
@@ -76,16 +72,17 @@ npm run dev        # http://localhost:5173
 
 ## Secrets — rules
 
-- Real values live **only** in `.env` files on the server. `.env` is in `.gitignore`.
+- Real values live **only** in `.env` on the server. `.env` is in `.gitignore`.
 - Only `.env.example` files (with placeholders) are committed.
-- Never commit: SSH keys, `*.pem`, `keys.json`, Nginx Proxy Manager `data/` or `letsencrypt/`, databases, logs.
+- Never commit: SSH keys, `*.pem`, `keys.json`, databases, logs.
 - Before every commit: `git status` and look at what's staged.
 
 ## TODO
 
 - [ ] **Blog backend:** store posts in Postgres (`api-web` → `GET /posts`, `POST /posts`)
 - [ ] **Real admin login on the server** (`jsonwebtoken` is already a dependency): password hash in `.env`/DB, API returns a token, frontend never contains the password
-- [ ] Restrict Nginx Proxy Manager admin port `81` to my LAN / Tailscale only
-- [ ] Close router port-forwards for 80/443 if everything goes through the Cloudflare Tunnel
+- [x] Drop Nginx Proxy Manager: cloudflared goes straight to the site container
+- [ ] Close router port-forwards for 80/443 (not needed with the tunnel)
+- [ ] Add `api-web` to `docker-compose.yml` once it works
 - [ ] Replace `mi-web-react/README.md` (still the Vite template text)
 - [ ] Pin Docker image versions instead of `:latest`

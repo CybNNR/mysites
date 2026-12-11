@@ -1,29 +1,43 @@
+# thatdave.net: the whole stack in one file.
+#   cp .env.example .env   (fill it in)
+#   docker compose up -d --build
+#
+# Internet → Cloudflare → cloudflared (outbound tunnel) → web (nginx with the built React site)
+# No ports are opened to the internet or the LAN.
+
 services:
-  app:
-    image: 'jc21/nginx-proxy-manager:latest'
-    container_name: nginx-proxy-manager
+  web:
+    build: ./mi-web/mi-web-react
     restart: unless-stopped
     ports:
-      - '80:80'
-      - '443:443'
-      - '81:81'
-    volumes:
-      - ./data:/data
-      - ./letsencrypt:/etc/letsencrypt
+      - "127.0.0.1:8081:80"   # only for testing from the server itself: curl http://127.0.0.1:8081
 
   cloudflared:
     image: cloudflare/cloudflared:latest
-    container_name: cloudflared-tunnel
     command: tunnel --no-autoupdate run
     environment:
-      - TUNNEL_TOKEN=${TUNNEL_TOKEN}
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN:?Set TUNNEL_TOKEN in .env}
       - TUNNEL_TRANSPORT_PROTOCOL=http2
     dns:
       - 1.1.1.1
       - 1.0.0.1
     restart: unless-stopped
+    depends_on:
+      - web
 
-networks:
-  default:
-    name: proxy-network
-    external: true
+  # Blog database: off by default. Start it with: docker compose --profile blog up -d
+  db:
+    image: postgres:15-alpine
+    profiles: ["blog"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-admin_blog}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}   # required when the blog profile is used
+      POSTGRES_DB: ${POSTGRES_DB:-bitacora_db}
+    ports:
+      - "127.0.0.1:5432:5432"   # localhost only, for api-web running on the host
+    volumes:
+      - pgdata_blog:/var/lib/postgresql/data
+
+volumes:
+  pgdata_blog:
